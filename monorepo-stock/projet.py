@@ -77,6 +77,12 @@ def start():
                 "--wait", "--wait-timeout", "180")
     if not ok:
         return 1
+    # Sur un volume déjà initialisé, PostgreSQL ne rejoue pas init.sql.
+    # Ajouter seulement les références manquantes depuis le conteneur postgres.
+    ok, _ = run("catalogue", "docker", "compose", "exec", "-T", "postgres", "sh", "-c",
+                'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f /opt/catalogue.sql')
+    if not ok:
+        return 1
     ok, status = run("conteneurs", "docker", "compose", "ps")
     if not ok:
         return 1

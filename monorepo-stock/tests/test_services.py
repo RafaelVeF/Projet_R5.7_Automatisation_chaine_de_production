@@ -23,6 +23,13 @@ api = TestClient(gateway.app)
 decoder = TestClient(vision.app)
 sample = {"format": "EAN13", "code": "0001234567895"}
 lookup = {**sample, "operation": "consultation"}
+EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
+PRODUCTS = [
+    ("ART-001", "QR", "ART-001"),
+    ("EAN13", "EAN13", sample["code"]),
+    ("qr-code", "QR", "https://idemia-mobile-id.com/testqr-success"),
+    ("code-barre-test", "EAN13", "8412345678905"),
+]
 
 
 def qr(text):
@@ -41,9 +48,35 @@ def scan(content):
 
 class VisionTests(unittest.TestCase):
     def test_examples(self):
-        for name, kind, value in [("ART-001", "QR", "ART-001"), ("EAN13", "EAN13", sample["code"])]:
-            data = (Path(__file__).resolve().parents[1] / "examples" / (name + ".png")).read_bytes()
+        for name, kind, value in PRODUCTS:
+            data = (EXAMPLES / (name + ".png")).read_bytes()
             self.assertEqual(scan(data).json(), {"etat": "succes", "format": kind, "code": value})
+
+    def test_inclined_jpeg(self):
+        for name, kind, code in PRODUCTS:
+            image = cv.imread(str(EXAMPLES / (name + ".png")), cv.IMREAD_GRAYSCALE)
+            h, w = image.shape
+            for angle in [-15, 12, 25]:
+                with self.subTest(name=name, angle=angle):
+                    rotation = cv.getRotationMatrix2D((w / 2, h / 2), angle, 0.77)
+                    tilted = cv.warpAffine(image, rotation, (w, h), borderValue=255)
+                    jpeg = cv.imencode(".jpg", tilted, [cv.IMWRITE_JPEG_QUALITY, 87])[1]
+                    self.assertEqual(scan(jpeg.tobytes()).json(),
+                                     {"etat": "succes", "format": kind, "code": code})
+
+    def test_qr_perspective(self):
+        image = qr("ART-001")
+        h, w = image.shape
+        corners = np.float32([[0, 0], [w, 0], [w, h], [0, h]])
+        projected = np.float32([[30, 8], [w-10, 25], [w-30, h-5], [5, h-30]])
+        matrix = cv.getPerspectiveTransform(corners, projected)
+        photo = cv.warpPerspective(image, matrix, (w, h), borderValue=255)
+        self.assertEqual(scan(png(photo)).json()["code"], "ART-001")
+
+    def test_second_attempt(self):
+        with patch.object(vision, "read_codes", side_effect=[[], [("QR", b"ART-001")]]) as reader:
+            self.assertEqual(scan(png(qr("ART-001"))).json()["code"], "ART-001")
+            self.assertEqual(reader.call_count, 2)
 
     def test_ean(self):
         self.assertEqual(decoder.post("/api/decode", data=sample).json()["code"], sample["code"])
@@ -67,7 +100,7 @@ class VisionTests(unittest.TestCase):
 
     def test_invalid_fixtures(self):
         for filename in ["sans-code.png", "deux-codes.png"]:
-            raw = (Path(__file__).resolve().parents[1] / "examples" / filename).read_bytes()
+            raw = (EXAMPLES / filename).read_bytes()
             self.assertEqual(scan(raw).json(), {"etat": "code_illisible"})
 
     def test_invalid_images(self):

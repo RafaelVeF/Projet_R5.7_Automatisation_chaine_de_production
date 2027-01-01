@@ -40,6 +40,15 @@ def qualify(form):
     return None
 
 
+def valid_product(product, params):
+    if not isinstance(product, dict):
+        return False
+    if product.get("format") != params["format"] or product.get("code") != params["code"]:
+        return False
+    quantity = product.get("quantite")
+    return isinstance(product.get("designation"), str) and type(quantity) is int and quantity >= 0
+
+
 async def forward(params, payload):
     uncertain = False
     try:
@@ -65,10 +74,7 @@ async def forward(params, payload):
             if state in STATES and STATES[state] == response.status_code:
                 return error(state)
             product = result.get("fiche")
-            if (response.status_code == 200 and state == "succes" and isinstance(product, dict)
-                    and product.get("format") == params["format"] and product.get("code") == params["code"]
-                    and isinstance(product.get("designation"), str) and type(product.get("quantite")) is int
-                    and product["quantite"] >= 0):
+            if response.status_code == 200 and state == "succes" and valid_product(product, params):
                 return {"etat": state, "fiche": product, "operation": params["operation"],
                         "source": result.get("source")}
     except (httpx.ConnectError, httpx.ConnectTimeout):

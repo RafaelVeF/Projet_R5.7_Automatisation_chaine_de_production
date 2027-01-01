@@ -11,3 +11,12 @@ obj/
 context/
 recette.log
 logs/
+*.log
+dist-ssr/
+*.local
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?

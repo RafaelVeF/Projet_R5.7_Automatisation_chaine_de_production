@@ -1,8 +1,3 @@
-export const examples = [
-  ['EAN13', '0001234567895', 'Boîtier de commande'],
-  ['QR', 'ART-001', 'Capteur de proximité'],
-  ['QR', 'ART-002', 'Vérin pneumatique'],
-]
 export const messages = {
   demande_invalide: 'Demande invalide. Vérifie les champs et le format du fichier.',
   code_illisible: 'Code illisible. Choisis une image avec un seul code bien visible.',

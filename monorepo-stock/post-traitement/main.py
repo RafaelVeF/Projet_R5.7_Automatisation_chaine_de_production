@@ -28,6 +28,57 @@ def valid(kind, code):
                for i, digit in enumerate(code)) % 10 == 0
 
 
+def read_qr(image):
+    # ZBar peut réinterpréter certains accents. Préférer les octets du QR.
+    reader = cv.QRCodeDetector()
+    if hasattr(reader, "detectAndDecodeBytesMulti"):
+        _, values, _, _ = reader.detectAndDecodeBytesMulti(image)
+    else:
+        _, texts, _, _ = reader.detectAndDecodeMulti(image)
+        values = [text.encode("utf-8") for text in texts]
+    return [("QR", value) for value in values if value]
+
+
+def read_codes(image):
+    symbols = decode(image)
+    results = [(FORMATS.get(item.type), item.data) for item in symbols]
+    if len(results) > 1:
+        return results
+
+    try:
+        qr = read_qr(image)
+        if qr:
+            if results and results[0][0] != "QR":
+                return results + qr
+            results = qr
+    except cv.error:
+        pass
+
+    # OpenCV lit mieux les photos de codes-barres inclinés.
+    try:
+        _, values, kinds, boxes = cv.barcode_BarcodeDetector().detectAndDecodeWithType(image)
+    except cv.error:
+        return results
+
+    for i, (kind, value) in enumerate(zip(kinds, values)):
+        if not value:
+            continue
+        # Un EAN-13 avec zéro initial peut être renvoyé en UPC-A (12 chiffres).
+        if kind == "UPC_A":
+            kind, value = "EAN_13", "0" + value
+        barcode = (kind.replace("_", ""), value.encode())
+        if symbols and results[0][0] == barcode[0] == "EAN13":
+            x, y, width, height = symbols[0].rect
+            center = (x + width / 2, y + height / 2)
+            if cv.pointPolygonTest(boxes[i], center, False) >= 0:
+                # Même zone lue par les deux moteurs, compter le code une seule fois.
+                results[0] = barcode
+                symbols = []
+                continue
+        results.append(barcode)
+    return results
+
+
 def identify(content):
     if not content.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff")):
         raise ValueError
@@ -37,33 +88,27 @@ def identify(content):
         raise ValueError from exc
     if image is None:
         raise ValueError
-    results = [(FORMATS.get(item.type), item.data) for item in decode(image)]
-    # ZBar peut réinterpréter un QR UTF-8 sans indicateur de jeu de caractères.
-    # Préférer les octets du QR et ne jamais choisir arbitrairement parmi plusieurs codes.
-    if not results or (len(results) == 1 and results[0][0] == "QR"):
-        reader = cv.QRCodeDetector()
-        try:
-            if hasattr(reader, "detectAndDecodeBytesMulti"):
-                _, codes, _, _ = reader.detectAndDecodeBytesMulti(image)
-            else:
-                _, texts, _, _ = reader.detectAndDecodeMulti(image)
-                codes = [text.encode("utf-8") for text in texts]
-            qr_codes = [("QR", value) for value in codes if value]
-            if qr_codes:
-                results = qr_codes
-        except cv.error:
-            pass
-    # OpenCV récupère notamment les photos de codes-barres inclinés.
-    try:
-        _, values, kinds, _ = cv.barcode_BarcodeDetector().detectAndDecodeWithType(image)
-        extras = [(kind.replace("_", ""), value.encode()) for kind, value in zip(kinds, values) if value]
-        for item in results:
-            if item in extras:
-                extras.remove(item)
-        results.extend(extras)
-    except cv.error:
-        pass
-    return results
+
+    results = read_codes(image)
+    if results:
+        return results
+
+    # Deux essais supplémentaires uniquement en cas d'échec. La marge blanche
+    # empêche de couper les coins pendant la rotation.
+    scale = min(1, 1500 / max(image.shape))
+    height, width = image.shape
+    size = (max(1, round(width * scale)), max(1, round(height * scale)))
+    small = cv.resize(image, size, interpolation=cv.INTER_AREA)
+    h, w = small.shape
+    size = int(np.hypot(w, h)) + 2
+    for angle in (-20, 20):
+        matrix = cv.getRotationMatrix2D((w / 2, h / 2), angle, 1)
+        matrix[:, 2] += ((size - w) / 2, (size - h) / 2)
+        rotated = cv.warpAffine(small, matrix, (size, size), borderValue=255)
+        results = read_codes(rotated)
+        if results:
+            return results
+    return []
 
 
 @app.get("/health")

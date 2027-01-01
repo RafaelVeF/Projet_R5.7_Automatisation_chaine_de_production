@@ -89,6 +89,8 @@ def verify():
     check(call("ART-001 ", kind="QR")[1]["fiche"]["quantite"] == 6, "espace QR final")
     check(call(image="ART-001.png")[1]["fiche"]["quantite"] == 25, "PNG et décodage QR")
     check(call(image="EAN13.png")[1]["fiche"]["code"] == EAN, "PNG et décodage EAN")
+    check(call(image="qr-code.png")[1]["fiche"]["designation"] == "Badge de contrôle", "QR du dépôt")
+    check(call(image="code-barre-test.png")[1]["fiche"]["code"] == "8412345678905", "EAN du dépôt")
     for filename in ["sans-code.png", "deux-codes.png"]:
         status, data = call(op="sortie", amount=1, image=filename)
         check(status == 422 and data["etat"] == "code_illisible", filename)

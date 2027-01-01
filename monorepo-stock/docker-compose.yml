@@ -60,6 +60,7 @@ services:
       - stock_v2:/var/lib/postgresql/data
       - credentials:/credentials
       - ./database/start.sh:/opt/start.sh:ro
+      - ./database/catalogue.sql:/opt/catalogue.sql:ro
       - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     networks: [donnees]
     healthcheck:
