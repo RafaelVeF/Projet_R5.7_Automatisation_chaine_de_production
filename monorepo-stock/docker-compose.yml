@@ -17,7 +17,6 @@ services:
     environment:
       POST_TRAITEMENT_URL: http://post-traitement:8000
       DATAWAREHOUSE_URL: http://datawarehouse:8080
-      LOG_LEVEL: ${LOG_LEVEL:-info}
     networks: [entree, vision, metier]
     depends_on:
       post-traitement: {condition: service_healthy}

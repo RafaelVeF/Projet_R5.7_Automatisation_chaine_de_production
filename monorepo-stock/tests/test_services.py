@@ -40,6 +40,11 @@ def scan(content):
 
 
 class VisionTests(unittest.TestCase):
+    def test_examples(self):
+        for name, kind, value in [("ART-001", "QR", "ART-001"), ("EAN13", "EAN13", sample["code"])]:
+            data = (Path(__file__).resolve().parents[1] / "examples" / (name + ".png")).read_bytes()
+            self.assertEqual(scan(data).json(), {"etat": "succes", "format": kind, "code": value})
+
     def test_ean(self):
         self.assertEqual(decoder.post("/api/decode", data=sample).json()["code"], sample["code"])
         for bad in ["0001234567896", "123", "０001234567895", "5901234123457 "]:
