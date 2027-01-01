@@ -29,7 +29,7 @@ Sur une base neuve, importer le boîtier, sortir 4 unités puis consulter l’EA
 
 ## Ce qu’on a changé et comment l’expliquer
 
-- On a retiré l’illustration, les raccourcis et les styles superflus. Le formulaire et la fiche tiennent sur un écran mobile.
+- On peut saisir un code ou déposer une photo. L’aperçu permet de vérifier l’image avant l’envoi. La fiche reste visible quand on change l’opération ou la quantité.
 - On a séparé la lecture des codes, les essais de rotation et la vérification des fiches. Si la lecture échoue, le service réessaie à −20° puis +20°. Garder un seul code entier et net sur un JPEG ou PNG de 5 Mio maximum.
 - On a converti les deux WebP du dépôt en vrais PNG dans `examples/`. Utiliser ces copies pour la démo.
 - Le nom de l’image ne compte pas. La recherche utilise **le format et la valeur exacte**. Le QR `0001234567895` et l’EAN du même numéro désignent deux articles différents. Une URL dans un QR reste du texte.

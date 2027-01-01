@@ -7,11 +7,18 @@ export const messages = {
   service_indisponible: 'Service indisponible. Réessaie dans quelques instants.',
   mouvement_non_confirme: 'Mouvement non confirmé. Consulte le stock avant de réessayer.',
 }
+
+export function imageError(file) {
+  if (!file) return 'Choisis une image à lire.'
+  if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 5242880 || !file.size)
+    return 'Choisis une image PNG ou JPEG de 5 Mo maximum.'
+  return ''
+}
+
 export function validate({ mode, format, code, file, operation, quantity }) {
   if (mode === 'image') {
-    if (!file) return 'Choisis une image à lire.'
-    if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 5242880 || !file.size)
-      return 'Choisis une image PNG ou JPEG de 5 Mo maximum.'
+    const issue = imageError(file)
+    if (issue) return issue
   } else {
     if (!code) return 'Saisis un code produit.'
     if (format === 'EAN13' && !/^[0-9]{13}$/.test(code)) return 'Un EAN-13 contient exactement 13 chiffres.'
