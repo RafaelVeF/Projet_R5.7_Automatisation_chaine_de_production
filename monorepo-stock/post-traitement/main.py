@@ -38,6 +38,21 @@ def identify(content):
     if image is None:
         raise ValueError
     results = [(FORMATS.get(item.type), item.data) for item in decode(image)]
+    # ZBar peut réinterpréter un QR UTF-8 sans indicateur de jeu de caractères.
+    # Préférer les octets du QR et ne jamais choisir arbitrairement parmi plusieurs codes.
+    if not results or (len(results) == 1 and results[0][0] == "QR"):
+        reader = cv.QRCodeDetector()
+        try:
+            if hasattr(reader, "detectAndDecodeBytesMulti"):
+                _, codes, _, _ = reader.detectAndDecodeBytesMulti(image)
+            else:
+                _, texts, _, _ = reader.detectAndDecodeMulti(image)
+                codes = [text.encode("utf-8") for text in texts]
+            qr_codes = [("QR", value) for value in codes if value]
+            if qr_codes:
+                results = qr_codes
+        except cv.error:
+            pass
     # OpenCV récupère notamment les photos de codes-barres inclinés.
     try:
         _, values, kinds, _ = cv.barcode_BarcodeDetector().detectAndDecodeWithType(image)
@@ -67,6 +82,8 @@ def process(file: UploadFile | None = File(None), format: str | None = Form(None
             return reject("demande_invalide")
         try:
             results = identify(content)
+        except UnicodeDecodeError:
+            return reject("code_non_conforme")
         except ValueError:
             return reject("demande_invalide")
         if len(results) != 1:

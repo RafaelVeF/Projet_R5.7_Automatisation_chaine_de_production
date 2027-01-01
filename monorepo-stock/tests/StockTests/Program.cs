@@ -19,9 +19,13 @@ Check(both.Count(x => x.Status == 200) == 1 && both.Count(x => x.Status == 409) 
     && (await stock.Run(read)).Fiche?.Quantite == 1, "Deux retraits concurrents");
 cache.Broken = true;
 Check((await stock.Run(add)).Status == 200, "Écriture confirmée malgré panne Redis");
+cache.Broken = false;
+var recovered = await stock.Run(read);
+Check(recovered.Source == "catalogue" && recovered.Fiche?.Quantite == 4, "Ancienne fiche ignorée après échec d'invalidation");
+cache.Broken = true;
 Check((await stock.Run(read)).Source == "catalogue", "Repli si cache indisponible");
 cache.Broken = false;
-Check((await stock.Run(read)).Fiche?.Quantite == 4, "Ancienne fiche ignorée");
+Check((await stock.Run(read)).Source == "catalogue" && (await stock.Run(read)).Source == "cache", "Retour de Redis");
 db.Uncertain = true;
 Check((await stock.Run(add)).Status == 504 && (await stock.Run(read)).Source == "catalogue", "Écriture incertaine");
 db.Uncertain = false;

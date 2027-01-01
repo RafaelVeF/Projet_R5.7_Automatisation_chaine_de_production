@@ -21,7 +21,7 @@ Aucun .env n’est nécessaire. Le fichier .env.example indique les variables fa
 3. Importer examples/ART-001.png et consulter le capteur. Le fichier examples/EAN13.png contient le code du boîtier.
 4. En saisie QR, comparer ART-001 avec la même valeur suivie d’un espace. Les fiches sont distinctes.
 
-Les deux images PNG du dossier examples sont utilisables directement. Le fichier historique qr-code.png à la racine du dépôt est un WebP malgré son extension. Les WebP sont volontairement rejetés. Une photo PNG ou JPEG doit contenir un seul code et peser au plus 5 Mio. Une protection de décodage limite également la résolution à 24 millions de pixels.
+Le dossier examples contient deux images valides et deux cas de rejet. Le fichier historique qr-code.png à la racine du dépôt est un WebP malgré son extension. Les WebP sont volontairement rejetés. Une photo PNG ou JPEG doit contenir un seul code et peser au plus 5 Mio. Une protection de décodage limite également la résolution à 24 millions de pixels.
 
 ## Services et contrats
 
@@ -66,7 +66,9 @@ docker compose exec ambassadeur python -c "import httpx;print(httpx.get('http://
 
 ## Validation
 
-- Tests unitaires via Docker, avec les dépendances des services : `./test.ps1` sous PowerShell ou `sh test.sh` sous Linux. Les tests utilisent des doubles pour le stockage et les appels interservices. Les deux PNG sont décodés réellement.
+Le [parcours de recette manuelle](tests/RECETTE.md) contient les données à saisir, les résultats attendus et les vérifications de persistance.
+
+- Lancer les tests unitaires avec `./test.ps1` sous PowerShell ou `sh test.sh` sous Linux. Docker installe les dépendances des services. Les tests simulent le stockage et les appels interservices et décodent réellement les quatre PNG.
 - Recette complète avec Python 3.10+ sur l’hôte et le port 8080 libre : `python tests/integration.py`. Le script crée un projet Compose temporaire de nom aléatoire. Il vérifie les lectures, le cache, les écritures concurrentes, les pannes Redis et PostgreSQL, la persistance, Swagger et l’isolation. Il supprime uniquement les volumes de cette pile temporaire.
 - Tests locaux séparés : `node --test web/stock.test.js`, `dotnet run --project tests/StockTests` et `python tests/test_services.py` après installation des deux requirements.txt et de libzbar. Dans web, `npm ci`, `npm run lint` et `npm run build` permettent de contrôler le front.
 - Le dépôt Git inclut un workflow de vérification sur runner Ubuntu. Les commandes locales restent utilisables depuis l’archive.

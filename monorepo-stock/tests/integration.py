@@ -17,20 +17,23 @@ EAN = "0001234567895"
 
 def compose(*args, capture=False):
     return subprocess.run(["docker", "compose", "-p", PROJECT, *args], cwd=ROOT, check=True,
-                          text=True, stdout=subprocess.PIPE if capture else None).stdout
+                          text=True, encoding="utf-8", stdout=subprocess.PIPE if capture else None).stdout
 
 
-def call(code=EAN, op="consultation", amount=None, kind="EAN13", image=False):
+def call(code=EAN, op="consultation", amount=None, kind="EAN13", image=None):
     fields = {"operation": op}
     headers = {}
     if amount is not None:
         fields["quantite"] = str(amount)
     if image:
         headers["Content-Type"] = "multipart/form-data; boundary=stocktest"
-        body = (b'--stocktest\r\nContent-Disposition: form-data; name="operation"\r\n\r\nconsultation\r\n'
-                b'--stocktest\r\nContent-Disposition: form-data; name="file"; filename="code.png"\r\n'
-                b'Content-Type: image/png\r\n\r\n' + (ROOT / "examples/ART-001.png").read_bytes()
-                + b'\r\n--stocktest--\r\n')
+        body = b"".join(
+            f'--stocktest\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode()
+            for key, value in fields.items()
+        )
+        body += (b'--stocktest\r\nContent-Disposition: form-data; name="file"; filename="code.png"\r\n'
+                 b'Content-Type: image/png\r\n\r\n' + (ROOT / "examples" / image).read_bytes()
+                 + b'\r\n--stocktest--\r\n')
     else:
         body = urllib.parse.urlencode(dict(fields, format=kind, code=code)).encode()
     try:
@@ -58,16 +61,46 @@ def ready(quantity):
     raise RuntimeError("Le stock attendu n'est pas accessible")
 
 
+def verify_networks():
+    expected = {
+        "web": {"entree"}, "ambassadeur": {"entree", "vision", "metier"},
+        "post-traitement": {"vision"}, "datawarehouse": {"metier", "donnees", "cache"},
+        "postgres": {"donnees"}, "redis": {"cache"},
+    }
+    for service, networks in expected.items():
+        cid = compose("ps", "-q", service, capture=True).strip()
+        settings = json.loads(subprocess.check_output(
+            ["docker", "inspect", "--format", "{{json .NetworkSettings}}", cid]))
+        check(set(settings["Networks"]) == {f"{PROJECT}_{net}" for net in networks},
+              f"réseaux de {service}")
+        ports = [(key, bind["HostIp"], bind["HostPort"])
+                 for key, bindings in (settings["Ports"] or {}).items() for bind in bindings or []]
+        check(ports == ([("80/tcp", "127.0.0.1", "8080")] if service == "web" else []),
+              f"ports publiés par {service}")
+
+
 def verify():
+    verify_networks()
     ready(5)
     check(call()[1]["fiche"]["code"] == EAN, "zéros initiaux")
     check(call()[1]["source"] == "cache", "lecture Redis")
     check(call("0001234567896")[0] == 422, "clé EAN invalide")
     check(call("inconnu", kind="QR")[0] == 404, "produit absent")
     check(call("ART-001 ", kind="QR")[1]["fiche"]["quantite"] == 6, "espace QR final")
-    check(call(image=True)[1]["fiche"]["quantite"] == 25, "PNG et décodage QR")
+    check(call(image="ART-001.png")[1]["fiche"]["quantite"] == 25, "PNG et décodage QR")
+    check(call(image="EAN13.png")[1]["fiche"]["code"] == EAN, "PNG et décodage EAN")
+    for filename in ["sans-code.png", "deux-codes.png"]:
+        status, data = call(op="sortie", amount=1, image=filename)
+        check(status == 422 and data["etat"] == "code_illisible", filename)
+    check(call("ART-001", kind="QR")[1]["fiche"]["quantite"] == 25, "rejet sans mouvement")
+    for amount in (0, -1, "1.5"):
+        check(call(EAN, "entree", amount)[0] == 400, f"quantité invalide {amount}")
+    check(call(kind="QR")[1]["fiche"]["quantite"] == 0, "même valeur en QR, fiche à zéro")
+    check(call(kind="QR")[1]["source"] == "cache", "ancienne quantité présente en cache")
     check(call(EAN, "entree", 3, "QR")[1]["fiche"]["quantite"] == 3, "clé distincte et entrée")
-    check(call(kind="QR")[1]["fiche"]["quantite"] == 3, "cache invalidé")
+    refreshed = call(kind="QR")[1]
+    check(refreshed["fiche"]["quantite"] == 3 and refreshed["source"] == "catalogue", "cache invalidé")
+    check(call(kind="QR")[1]["source"] == "cache", "nouvelle fiche en cache")
     check(call(EAN, "sortie", 8)[0] == 409 and call()[1]["fiche"]["quantite"] == 5, "refus sans effet")
     with concurrent.futures.ThreadPoolExecutor(2) as pool:
         statuses = sorted(pool.map(lambda _: call(EAN, "sortie", 4)[0], range(2)))
@@ -87,8 +120,7 @@ def verify():
     compose("exec", "-T", "ambassadeur", "python", "-c",
             "import httpx; httpx.get('http://datawarehouse:8080/swagger/v1/swagger.json').raise_for_status()")
     check(True, "Swagger interne")
-    compose("exec", "-T", "web", "sh", "-ec", "! getent hosts postgres && ! getent hosts redis")
-    check(True, "isolation du front")
+    verify_networks()
 
 
 if __name__ == "__main__":
@@ -102,3 +134,4 @@ if __name__ == "__main__":
     finally:
         # Seules les ressources créées pour cette exécution sont concernées.
         compose("down", "--volumes")
+    print("Recette Docker terminée avec succès.", flush=True)

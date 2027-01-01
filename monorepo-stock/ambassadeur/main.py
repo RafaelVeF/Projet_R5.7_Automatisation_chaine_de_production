@@ -54,6 +54,9 @@ async def forward(params, payload):
             if (data.get("etat") != "succes" or data.get("format") not in ("QR", "EAN13")
                     or not isinstance(data.get("code"), str) or not data["code"]):
                 return error("service_indisponible")
+            if "data" in payload and any(data[key] != value for key, value in payload["data"].items()):
+                # Une réponse incohérente ne doit jamais déplacer le stock d'un autre article.
+                return error("service_indisponible")
             params.update(format=data["format"], code=data["code"])
             uncertain = params["operation"] != "consultation"
             response = await client.post(f"{STOCK}/api/stocks", json=params)

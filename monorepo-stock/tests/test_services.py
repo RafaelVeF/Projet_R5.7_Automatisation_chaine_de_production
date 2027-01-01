@@ -60,6 +60,16 @@ class VisionTests(unittest.TestCase):
         for image in [np.full((200, 200), 255, np.uint8), np.hstack([qr("A"), qr("B")])]:
             self.assertEqual(scan(png(image)).json()["etat"], "code_illisible")
 
+    def test_utf8_exact(self):
+        for value in ["café", "Étui été 🚀", "東京", "ART-001 "]:
+            with self.subTest(value=value):
+                self.assertEqual(scan(png(qr(value))).json()["code"], value)
+
+    def test_invalid_fixtures(self):
+        for filename in ["sans-code.png", "deux-codes.png"]:
+            raw = (Path(__file__).resolve().parents[1] / "examples" / filename).read_bytes()
+            self.assertEqual(scan(raw).json(), {"etat": "code_illisible"})
+
     def test_invalid_images(self):
         for content in [b"RIFFfakeWEBP", b"\x89PNG\r\n\x1a\n", b"a" * (vision.LIMIT + 1)]:
             self.assertEqual(scan(content).status_code, 400)
@@ -95,6 +105,19 @@ class GatewayTests(unittest.TestCase):
             result = api.post("/api/scan", data={**lookup, "operation": "entree", "quantite": "2"})
             self.assertEqual(result.json()["fiche"]["quantite"], 7)
             self.assertEqual(call.await_args.kwargs["json"]["quantite"], 2)
+
+    def test_inconsistent_key_never_reaches_stock(self):
+        different = {"etat": "succes", "format": "QR", "code": "ART-002"}
+        with patch.object(httpx.AsyncClient, "post", return_value=httpx.Response(200, json=different)) as call:
+            fields = {**lookup, "operation": "sortie", "quantite": "1"}
+            self.assertEqual(api.post("/api/scan", data=fields).status_code, 503)
+            self.assertEqual(call.await_count, 1)
+
+    def test_reject_ambiguous_request(self):
+        with patch.object(httpx.AsyncClient, "post") as call:
+            result = api.post("/api/scan", data=lookup, files={"file": ("code.png", png(qr("A")))})
+            self.assertEqual(result.status_code, 400)
+            self.assertEqual(call.await_count, 0)
 
     def test_uncertain(self):
         for op, status in [("entree", 504), ("consultation", 503)]:
