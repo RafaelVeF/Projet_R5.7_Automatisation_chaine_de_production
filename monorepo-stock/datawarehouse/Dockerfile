@@ -1,16 +1,13 @@
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
-
 COPY Datawarehouse.csproj ./
-RUN dotnet restore Datawarehouse.csproj
+RUN dotnet restore
+COPY *.cs ./
+RUN dotnet publish -c Release --no-restore -o /publish /p:UseAppHost=false
 
-COPY . .
-RUN dotnet publish Datawarehouse.csproj -c Release -o /app/publish /p:UseAppHost=false
-
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:8.0
 WORKDIR /app
-
+COPY --from=build /publish .
+USER 1654
 EXPOSE 8080
-COPY --from=build /app/publish .
-
-ENTRYPOINT ["dotnet", "Datawarehouse.dll"]
+ENTRYPOINT ["dotnet","Datawarehouse.dll"]
