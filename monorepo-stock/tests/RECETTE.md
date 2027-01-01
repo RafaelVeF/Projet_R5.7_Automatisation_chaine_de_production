@@ -48,9 +48,12 @@ Les six services doivent être actifs. Seul web publie un port, 127.0.0.1:8080 v
 | 12 | Entrée de 3 sur cette fiche QR et consultation immédiate | Confirmation, puis 3 unités. Le boîtier EAN reste à 5 |
 | 13 | Sortie de 4 sur le boîtier EAN, puis nouvelle consultation | Confirmation et 1 unité. La seconde sortie de 4 est refusée |
 | 14 | Importer un JPEG ou PNG de plus de 5 Mio | Refus du fichier avant mouvement |
-| 15 | Importer une image WebP renommée en .png | Demande invalide. Dans le dépôt, qr-code.png est déjà un WebP renommé |
+| 15 | Importer une image WebP renommée en .png | Demande invalide. C’est le cas de l’original à la racine du dépôt Git |
+| 16 | Importer `examples/qr-code.png` | Badge de contrôle, 12 unités. L’URL du QR reste du texte |
+| 17 | Importer `examples/code-barre-test.png` | Boîte de vis M6, EAN-13 `8412345678905`, 20 unités |
+| 18 | Photographier chaque code des étapes 16 et 17 avec une inclinaison de 15° environ. Garder les marges blanches, importer les JPEG un par un | Même code, même fiche et même quantité que sur l’original |
 
-Si le dépôt contient la photo 20260924_153249.jpg, son EAN est 4002911811894. Le jeu initial prévoit 18 unités. Cette photo ne fait pas partie du ZIP.
+La photo `20260924_153249.jpg` à la racine du dépôt donne l’EAN-13 `4002911811894` du consommable de production, initialement à 18 unités. Cette photo ne fait pas partie du ZIP.
 
 ## 3. Persistance et cache
 
