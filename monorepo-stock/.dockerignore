@@ -1,0 +1,13 @@
+**/venv
+**/.venv
+**/__pycache__
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/.env*
+context
+*.zip
+**/.git
+logs
+*.log

@@ -1,0 +1,20 @@
+name: Vérification du stock
+on:
+  push:
+    branches: [develop, main, feature/phase2-stock]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recette:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: monorepo-stock
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config --quiet
+      - run: sh test.sh
+      - run: python3 tests/integration.py
