@@ -9,3 +9,5 @@
 context
 *.zip
 **/.git
+logs
+*.log

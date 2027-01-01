@@ -5,14 +5,22 @@ Exécuter les commandes depuis le dossier contenant docker-compose.yml. Commence
 ## 1. Recette automatique
 
 ```powershell
-python tests/integration.py 2>&1 | Tee-Object -FilePath recette.log
+python projet.py test
 ```
 
-Le script requiert Python 3.10+ et Docker Compose. Il crée puis supprime une pile temporaire. Vérifier la dernière ligne « Recette Docker terminée avec succès. » et le code de sortie `$LASTEXITCODE` égal à 0. Un échec de téléchargement ou de compilation signifie que la suite n'a pas pu valider les services.
+Le script requiert Python 3.10+ et Docker Compose. Il lance les trois suites unitaires puis crée et supprime une pile temporaire pour les tests d’intégration. Vérifier le bilan « 4/4 suites réussies » et le code de sortie `$LASTEXITCODE` égal à 0. Les détails sont dans `logs/python.log`, `logs/web.log`, `logs/dotnet.log` et `logs/integration.log`.
 
 Pour exécuter les contrôles unitaires indépendamment de la recette, lancer `.\test.ps1` ou `sh test.sh`. Le catalogue et le cache y sont simulés. Les tests de données incertaines et d'échec d'invalidation sont déterministes dans cette suite.
 
-## 2. Démonstration sur une base neuve
+## 2. Lancement pour les essais manuels
+
+```powershell
+python projet.py start
+```
+
+Ouvrir http://localhost:8080, puis suivre le tableau ci-dessous. Le stock existant est conservé. Pour cette méthode, omettre `-p $projet` dans les commandes des sections 3 et 4. La commande `docker compose down` arrête la démonstration.
+
+### Variante facultative sur une base neuve
 
 Laisser 8080 libre. Si une pile du projet tourne déjà, l'arrêter depuis son dossier avec `docker compose stop`, puis la relancer après les essais avec `docker compose start`. Garder la même fenêtre PowerShell pour conserver la variable $projet.
 

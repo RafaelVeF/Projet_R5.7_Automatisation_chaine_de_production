@@ -2,7 +2,18 @@
 
 Projet R5.A.7 de Rafael VENEQUE--FOUGERAY et Baptiste DEVISSCHER, BUT3 Informatique, IUT d’Amiens.
 
-## Démarrage
+## Test et démarrage rapide
+
+Depuis le dossier contenant ce README, avec Python 3.10+ et Docker Desktop démarré, exécuter les deux commandes dans l’ordre. Le port 8080 doit être libre pour la première.
+
+```powershell
+python projet.py test
+python projet.py start
+```
+
+La première commande récapitule les suites Python, JavaScript, C# et Docker. La seconde démarre les services en arrière-plan et vérifie une consultation sans modifier les quantités. Ouvrir http://localhost:8080 pour les [essais manuels](tests/RECETTE.md). Les journaux détaillés sont dans `logs/`. Pour arrêter les services en conservant les données, utiliser `docker compose down`.
+
+## Démarrage avec Docker seul
 
 Utiliser Docker Desktop en mode conteneurs Linux ou Docker Engine avec Docker Compose v2 récent. La première construction nécessite un accès aux registres Docker, npm, PyPI et NuGet. Libérer le port 8080. Se placer dans le dossier contenant ce README et docker-compose.yml (monorepo-stock dans Git, racine du ZIP).
 
